@@ -4,6 +4,7 @@ import pandas as pd
 import logging
 from telegram import Update, ReplyKeyboardMarkup
 from telegram.ext import Application, CommandHandler, ContextTypes
+from database import Database
 
 from config import TOKEN
 from crypto_api import CryptoAPI
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 # Инициализация API
 api = CryptoAPI()
+db = Database()
 
 
 # Обработчики команд
@@ -203,6 +205,64 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=get_main_keyboard()
         )
 
+
+async def add_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Добавление криптовалюты в избранное"""
+    try:
+        if not context.args:
+            await update.message.reply_text("Укажите криптовалюту: /add_favorite bitcoin")
+            return
+
+        coin_id = context.args[0].lower()
+        user_id = update.effective_user.id
+
+        # Проверяем, существует ли криптовалюта
+        price_data = api.get_price(coin_id)
+
+        if price_data:
+            db.add_favorite(user_id, coin_id, coin_id.capitalize())
+            await update.message.reply_text(f"✅ {coin_id.capitalize()} добавлен в избранное!")
+        else:
+            await update.message.reply_text(f"Криптовалюта '{coin_id}' не найдена")
+
+    except Exception as e:
+        logger.error(f"Ошибка в add_favorite: {e}")
+        await update.message.reply_text("Произошла ошибка")
+
+
+async def show_favorites(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Показать избранные криптовалюты"""
+    try:
+        user_id = update.effective_user.id
+        favorites = db.get_favorites(user_id)
+
+        if favorites:
+            message = "⭐ Ваши избранные криптовалюты:\n\n"
+
+            for i, fav in enumerate(favorites, 1):
+                price_data = api.get_price(fav['coin_id'])
+
+                if price_data:
+                    change = price_data['change']
+                    change_emoji = "📈" if change > 0 else "📉" if change < 0 else "➡️"
+                    change_text = f"{change:+.2f}%" if change else "N/A"
+
+                    message += (
+                        f"{i}. {fav['coin_name']} ({fav['coin_id']})\n"
+                        f"   Цена: ${price_data['price']:,.2f}\n"
+                        f"   Изменение: {change_emoji} {change_text}\n\n"
+                    )
+                else:
+                    message += f"{i}. {fav['coin_name']} ({fav['coin_id']}) - данные недоступны\n\n"
+
+            await update.message.reply_text(message)
+        else:
+            await update.message.reply_text("У вас пока нет избранных криптовалют")
+
+    except Exception as e:
+        logger.error(f"Ошибка в show_favorites: {e}")
+        await update.message.reply_text("Произошла ошибка")
+
 def main():
     """Запуск бота"""
     if not TOKEN:
@@ -217,6 +277,8 @@ def main():
     application.add_handler(CommandHandler("price", get_price))
     application.add_handler(CommandHandler("top", get_top))
     application.add_handler(CommandHandler("trend", show_trend))
+    application.add_handler(CommandHandler("add_favorite", add_favorite))
+    application.add_handler(CommandHandler("favorites", show_favorites))
 
     # Обработчик текстовых сообщений
     from telegram.ext import filters
