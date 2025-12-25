@@ -61,3 +61,32 @@ class CryptoAPI:
         except Exception as e:
             print(f"API Error: {e}")
             return None
+
+    def get_historical_data(self, coin_id: str, days: int = 7):
+        """Получить исторические данные за период"""
+        try:
+            response = requests.get(
+                f"{self.base_url}/coins/{coin_id}/market_chart",
+                params={
+                    'vs_currency': 'usd',
+                    'days': days
+                },
+                timeout=10
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                if 'prices' in data:
+                    result = []
+                    for price_data in data['prices'][:100]:  # Ограничиваем 100 точками
+                        result.append({
+                            'timestamp': price_data[0] / 1000,
+                            'datetime': time.strftime('%Y-%m-%d', time.localtime(price_data[0] / 1000)),
+                            'price': price_data[1]
+                        })
+                    return result
+            return None
+
+        except Exception as e:
+            print(f"API Error: {e}")
+            return None

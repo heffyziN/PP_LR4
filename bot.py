@@ -1,3 +1,6 @@
+import io
+import matplotlib.pyplot as plt
+import pandas as pd
 import logging
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
@@ -125,6 +128,55 @@ async def get_top(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Произошла ошибка")
 
 
+async def show_trend(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Показать график изменения цены"""
+    try:
+        if not context.args:
+            await update.message.reply_text("Укажите криптовалюту: /trend bitcoin")
+            return
+
+        coin_id = context.args[0].lower()
+        days = 7
+
+        if len(context.args) > 1 and context.args[1].isdigit():
+            days = min(int(context.args[1]), 90)
+
+        historical_data = api.get_historical_data(coin_id, days)
+
+        if not historical_data:
+            await update.message.reply_text(f"Не удалось получить данные для {coin_id}")
+            return
+
+        # Создаем график
+        df = pd.DataFrame(historical_data)
+        df['datetime'] = pd.to_datetime(df['datetime'])
+
+        plt.figure(figsize=(10, 6))
+        plt.plot(df['datetime'], df['price'], 'b-', linewidth=2)
+        plt.title(f'{coin_id.upper()} - Цена за {days} дней')
+        plt.xlabel('Дата')
+        plt.ylabel('Цена (USD)')
+        plt.grid(True, alpha=0.3)
+        plt.xticks(rotation=45)
+        plt.tight_layout()
+
+        # Сохраняем в буфер
+        buf = io.BytesIO()
+        plt.savefig(buf, format='png', dpi=100)
+        buf.seek(0)
+        plt.close()
+
+        # Отправляем график
+        await update.message.reply_photo(
+            photo=buf,
+            caption=f"График цены {coin_id.upper()} за {days} дней"
+        )
+
+    except Exception as e:
+        logger.error(f"Ошибка в show_trend: {e}")
+        await update.message.reply_text("Ошибка при построении графика")
+
+
 def main():
     """Запуск бота"""
     if not TOKEN:
@@ -138,6 +190,7 @@ def main():
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("price", get_price))
     application.add_handler(CommandHandler("top", get_top))
+    application.add_handler(CommandHandler("trend", show_trend))
 
     print("Бот запускается...")
     application.run_polling(allowed_updates=Update.ALL_TYPES)
