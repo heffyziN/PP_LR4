@@ -2,11 +2,19 @@ import io
 import matplotlib.pyplot as plt
 import pandas as pd
 import logging
-from telegram import Update
+from telegram import Update, ReplyKeyboardMarkup
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 from config import TOKEN
 from crypto_api import CryptoAPI
+
+def get_main_keyboard():
+    """Создание основной клавиатуры"""
+    keyboard = [
+        ['📊 Топ криптовалют', '💰 Цена криптовалюты'],
+        ['📈 График цены', '❓ Помощь']
+    ]
+    return ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
 
 # Настройка логирования
 logging.basicConfig(
@@ -26,10 +34,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     logger.info(f"Пользователь {user.id} запустил бота")
 
     await update.message.reply_text(
-        "🚀 Добро пожаловать в Crypto Bot!\n\n"
-        "Используйте команды:\n"
-        "/price [криптовалюта] - узнать цену\n"
-        "/help - помощь"
+        "🚀 Добро пожаловать в Crypto Analyst Bot!\n\n"
+        "Я помогу вам отслеживать криптовалюты.\n\n"
+        "Используйте команды или кнопки меню 👇",
+        reply_markup=get_main_keyboard()
     )
 
 
@@ -177,6 +185,24 @@ async def show_trend(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Ошибка при построении графика")
 
 
+async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработчик текстовых сообщений (кнопки)"""
+    text = update.message.text
+
+    if text == '📊 Топ криптовалют':
+        await get_top(update, context)
+    elif text == '💰 Цена криптовалюты':
+        await update.message.reply_text("Введите: /price bitcoin")
+    elif text == '📈 График цены':
+        await update.message.reply_text("Введите: /trend bitcoin")
+    elif text == '❓ Помощь':
+        await help_command(update, context)
+    else:
+        await update.message.reply_text(
+            "Используйте кнопки меню или команды из /help",
+            reply_markup=get_main_keyboard()
+        )
+
 def main():
     """Запуск бота"""
     if not TOKEN:
@@ -192,8 +218,12 @@ def main():
     application.add_handler(CommandHandler("top", get_top))
     application.add_handler(CommandHandler("trend", show_trend))
 
+    # Обработчик текстовых сообщений
+    from telegram.ext import filters
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+
     print("Бот запускается...")
-    application.run_polling(allowed_updates=Update.ALL_TYPES)
+    application.run_polling(allowed_updates=Update.ALL_TYPES, drop_pending_updates=True)
 
 
 if __name__ == '__main__':
