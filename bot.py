@@ -263,6 +263,20 @@ async def show_favorites(update: Update, context: ContextTypes.DEFAULT_TYPE):
         logger.error(f"Ошибка в show_favorites: {e}")
         await update.message.reply_text("Произошла ошибка")
 
+
+async def error_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработчик ошибок"""
+    logger.error(f"Ошибка: {context.error}", exc_info=context.error)
+
+    try:
+        if update and update.effective_message:
+            await update.effective_message.reply_text(
+                "😕 Произошла ошибка.\n"
+                "Пожалуйста, попробуйте еще раз."
+            )
+    except Exception:
+        pass
+
 def main():
     """Запуск бота"""
     if not TOKEN:
@@ -279,6 +293,7 @@ def main():
     application.add_handler(CommandHandler("trend", show_trend))
     application.add_handler(CommandHandler("add_favorite", add_favorite))
     application.add_handler(CommandHandler("favorites", show_favorites))
+    application.add_error_handler(error_handler)
 
     # Обработчик текстовых сообщений
     from telegram.ext import filters
