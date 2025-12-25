@@ -30,3 +30,34 @@ class CryptoAPI:
         except Exception as e:
             print(f"API Error: {e}")
             return None
+
+    def get_top_cryptos(self, limit: int = 10):
+        """Получить топ криптовалют по капитализации"""
+        try:
+            response = requests.get(
+                f"{self.base_url}/coins/markets",
+                params={
+                    'vs_currency': 'usd',
+                    'order': 'market_cap_desc',
+                    'per_page': limit,
+                    'page': 1
+                },
+                timeout=10
+            )
+
+            if response.status_code == 200:
+                coins = response.json()
+                result = []
+                for coin in coins:
+                    result.append({
+                        'name': coin.get('name', ''),
+                        'symbol': coin.get('symbol', '').upper(),
+                        'current_price': coin.get('current_price', 0),
+                        'price_change_24h': coin.get('price_change_percentage_24h', 0)
+                    })
+                return result
+            return None
+
+        except Exception as e:
+            print(f"API Error: {e}")
+            return None

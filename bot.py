@@ -85,6 +85,46 @@ async def get_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Произошла ошибка")
 
 
+async def get_top(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Получение топ-N криптовалют"""
+    try:
+        limit = 10
+        if context.args and context.args[0].isdigit():
+            limit = min(int(context.args[0]), 20)
+
+        top_data = api.get_top_cryptos(limit)
+
+        if top_data:
+            message = f"🏆 Топ-{limit} криптовалют:\n\n"
+
+            for i, coin in enumerate(top_data, 1):
+                change = coin['price_change_24h']
+
+                if change > 0:
+                    change_emoji = "📈"
+                    change_text = f"+{change:.2f}%"
+                elif change < 0:
+                    change_emoji = "📉"
+                    change_text = f"{change:.2f}%"
+                else:
+                    change_emoji = "➡️"
+                    change_text = "0.00%"
+
+                message += (
+                    f"{i}. {coin['name']} ({coin['symbol']})\n"
+                    f"   Цена: ${coin['current_price']:,.2f}\n"
+                    f"   Изменение: {change_emoji} {change_text}\n\n"
+                )
+
+            await update.message.reply_text(message)
+        else:
+            await update.message.reply_text("Не удалось получить данные")
+
+    except Exception as e:
+        logger.error(f"Ошибка в get_top: {e}")
+        await update.message.reply_text("Произошла ошибка")
+
+
 def main():
     """Запуск бота"""
     if not TOKEN:
@@ -97,6 +137,7 @@ def main():
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("price", get_price))
+    application.add_handler(CommandHandler("top", get_top))
 
     print("Бот запускается...")
     application.run_polling(allowed_updates=Update.ALL_TYPES)
