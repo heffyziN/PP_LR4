@@ -1,0 +1,106 @@
+import logging
+from telegram import Update
+from telegram.ext import Application, CommandHandler, ContextTypes
+
+from config import TOKEN
+from crypto_api import CryptoAPI
+
+# Настройка логирования
+logging.basicConfig(
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    level=logging.INFO
+)
+logger = logging.getLogger(__name__)
+
+# Инициализация API
+api = CryptoAPI()
+
+
+# Обработчики команд
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработчик команды /start"""
+    user = update.effective_user
+    logger.info(f"Пользователь {user.id} запустил бота")
+
+    await update.message.reply_text(
+        "🚀 Добро пожаловать в Crypto Bot!\n\n"
+        "Используйте команды:\n"
+        "/price [криптовалюта] - узнать цену\n"
+        "/help - помощь"
+    )
+
+
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработчик команды /help"""
+    help_text = """
+📋 Доступные команды:
+
+/start - Начать работу
+/help - Помощь
+/price [название] - Цена криптовалюты
+
+Примеры:
+/price bitcoin
+/price ethereum
+"""
+    await update.message.reply_text(help_text)
+
+
+async def get_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Получение цены криптовалюты"""
+    try:
+        if not context.args:
+            await update.message.reply_text("Укажите криптовалюту: /price bitcoin")
+            return
+
+        coin_id = context.args[0].lower()
+        price_data = api.get_price(coin_id)
+
+        if price_data:
+            price = price_data['price']
+            change = price_data['change']
+
+            if change > 0:
+                change_emoji = "📈"
+                change_text = f"+{change:.2f}%"
+            elif change < 0:
+                change_emoji = "📉"
+                change_text = f"{change:.2f}%"
+            else:
+                change_emoji = "➡️"
+                change_text = "0.00%"
+
+            message = (
+                f"💰 {coin_id.upper()}\n"
+                f"Цена: ${price:,.2f}\n"
+                f"Изменение 24ч: {change_emoji} {change_text}"
+            )
+
+            await update.message.reply_text(message)
+        else:
+            await update.message.reply_text(f"Криптовалюта '{coin_id}' не найдена")
+
+    except Exception as e:
+        logger.error(f"Ошибка в get_price: {e}")
+        await update.message.reply_text("Произошла ошибка")
+
+
+def main():
+    """Запуск бота"""
+    if not TOKEN:
+        print("Ошибка: Токен не найден в .env файле")
+        return
+
+    application = Application.builder().token(TOKEN).build()
+
+    # Добавляем обработчики команд
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("help", help_command))
+    application.add_handler(CommandHandler("price", get_price))
+
+    print("Бот запускается...")
+    application.run_polling(allowed_updates=Update.ALL_TYPES)
+
+
+if __name__ == '__main__':
+    main()
